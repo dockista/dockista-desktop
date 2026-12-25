@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Example app</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 13px system-ui, sans-serif;
+        background: #1e1e1e;
+        color: #d4d4d4;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        text-transform: capitalize;
+      }
+      button {
+        padding: 8px 12px;
+        border: 1px solid #3c3c3c;
+        background: #252526;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      ul {
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="role"></h1>
+    <p id="where"></p>
+    <button id="send">Broadcast an instrument</button>
+    <ul id="log" aria-label="Received messages"></ul>
+    <script>
+      // One page plays every example app. Each runs on its own port, so each has its own origin.
+      const params = new URLSearchParams(location.search)
+      const role = params.get('role') || 'app'
+      const selftest = params.has('selftest')
+      const bus = window.dockista
+      const instrument = { type: 'fdc3.instrument', id: { ticker: 'SAP' } }
+
+      document.getElementById('role').textContent = role
+      document.getElementById('where').textContent = bus
+        ? `Running in the container, from ${location.origin}.`
+        : 'Running in a plain browser. There is no bus here.'
+
+      function log(text) {
+        const item = document.createElement('li')
+        item.textContent = text
+        document.getElementById('log').prepend(item)
+      }
+
+      let framesLoaded = 0
+      if (bus) {
+        bus.subscribe((message, from) => {
+          log(`${from.app ?? "the app itself"}: ${JSON.stringify(message)}`)
+          if (!selftest) return
+          if (message.type === 'selftest.private') bus.publish({ type: 'selftest.private.heard' })
+          if (message.type !== 'fdc3.instrument') return
+          if (role === 'chart') bus.publish({ type: 'selftest.ack' })
+          // Answers only once both of its frames are there: they must not cost it the bus.
+          if (role === 'frames' && framesLoaded === 2) bus.publish({ type: 'selftest.frames' })
+        })
+        document.getElementById('send').onclick = () => bus.publish(instrument)
+      }
+
+      // The checks behind `pnpm selftest`. serve.mjs reads the results.
+      async function runSelftest() {
+        // The error text if the call is refused, null if it goes through.
+        const refusal = (promise) => promise.then(() => null, (error) => String(error))
+        // Calls the core directly, the way a page would that does not rely on the preload.
+        const direct = (command, args) =>
+          window.__TAURI_INTERNALS__ ? refusal(window.__TAURI_INTERNALS__.invoke('plugin:dockista|' + command, args)) : 'this page has no bridge'
+
+        if (role === 'blotter') {
+          const launch = await direct('open_app', { id: 'chart' })
+          const dock = await direct('workspace_sync', { slots: [] })
+          const tooBig = await refusal(bus.publish({ type: 'selftest.big', pad: 'x'.repeat(9000) }))
+          // What the configuration does not give is refused without a question to the user.
+          const permission = await Notification.requestPermission()
+          await bus.publish({ type: 'selftest.blotter', launch, dock, tooBig, permission })
+          setInterval(() => {
+            bus.publish(instrument)
+            bus.publish({ type: 'selftest.private' }, { to: 'chart' })
+          }, 300)
+          window.open('http://localhost:4803/?role=popup&selftest', '_blank', 'width=300,height=200')
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          // On a busy computer one batch may stay below the limit.
+          let flood = []
+          for (let batch = 0; batch < 10 && !flood.some(Boolean); batch++) {
+            flood = await Promise.all(Array.from({ length: 1000 }, () => refusal(bus.publish({ type: 'selftest.flood' }))))
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1100))
+          await bus.publish({ type: 'selftest.flooded', refused: flood.filter(Boolean).length, refusal: flood.find(Boolean) })
+        }
+        if (role === 'chart') {
+          const permission = await Notification.requestPermission()
+          const popup = window.open('http://localhost:4803/?role=forbidden&selftest', '_blank')
+          await bus.publish({ type: 'selftest.chart', permission, popup: popup === null ? 'refused' : 'open' })
+        }
+        if (role === 'popup' || role === 'forbidden') {
+          fetch(`/report?who=${role}&bus=${typeof window.dockista}&bridge=${encodeURIComponent((await direct('publish', { message: instrument })) ?? 'open')}`)
+        }
+        if (role === 'rogue') {
+          // Subscribes like any app, then leaves for another site.
+          await bus.publish({ type: 'selftest.rogue' })
+          location.href = 'http://localhost:4803/?role=escaped&selftest'
+        }
+        if (role === 'frames') {
+          // A third-party frame and a frame of the app's own.
+          for (const src of ['http://localhost:4803/?role=framed&selftest', '/?role=inner']) {
+            const frame = document.createElement('iframe')
+            frame.onload = () => framesLoaded++
+            frame.src = src
+            document.body.append(frame)
+          }
+        }
+        if (role === 'escaped' || role === 'framed') {
+          // 'escaped' was reached by leaving the registered origin, 'framed' is a third-party
+          // iframe inside a hosted app. Neither may send, and neither may hear the others.
+          const refused = await direct('publish', { message: instrument })
+          // Listens the way a hostile page would: takes whatever the container evaluates here.
+          const heard = []
+          const callbacks = window.__TAURI_INTERNALS__?.callbacks
+          if (callbacks) callbacks.get = () => (data) => heard.push(data)
+          await new Promise((resolve) => setTimeout(resolve, 2000))
+          fetch(`/report?who=${role}&refusal=${encodeURIComponent(refused ?? '')}&heard=${heard.length}`)
+        }
+      }
+      if (selftest) runSelftest()
+    </script>
+  </body>
+</html>

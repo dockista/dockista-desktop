@@ -1,0 +1,63 @@
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  font: 14px system-ui, sans-serif;
+  color: #14342b;
+}
+header:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #14532d;
+  color: white;
+}
+header strong {
+  margin-right: auto;
+}
+header button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #bbf7d0;
+  color: #14342b;
+  font: inherit;
+  cursor: pointer;
+}
+#layout {
+  flex: 1;
+  min-height: 0;
+}
+/* The brand color instead of the blue of the theme. */
+#layout .dk-root {
+  --dk-color-tab-focused-bg: #15803d;
+  --dk-color-tab-focused-text: #14532d;
+  --dk-color-splitter-hover: #15803d;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td {
+  padding: 10px 16px;
+  border-bottom: 1px solid #e2e8e4;
+}
+td button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+tr {
+  cursor: pointer;
+}
+tr.selected {
+  background: #dcfce7;
+}
+.details {
+  padding: 0 16px;
+}

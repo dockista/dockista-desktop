@@ -1,0 +1,14 @@
+{
+  "name": "example-orders",
+  "private": true,
+  "type": "module",
+  "scripts": { "tauri": "tauri" },
+  "dependencies": {
+    "@dockista/core": "^0.1.0",
+    "@dockista/desktop": "workspace:^",
+    "@dockista/dom": "^0.1.0",
+    "@dockista/theme": "^0.1.0",
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": { "@tauri-apps/cli": "^2.13.1", "vite": "^7.0.0" }
+}

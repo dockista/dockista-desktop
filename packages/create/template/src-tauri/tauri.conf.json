@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "{{title}}",
+  "mainBinaryName": "{{name}}",
+  "version": "0.1.0",
+  "identifier": "com.example.{{name}}",
+  "build": {
+    "beforeDevCommand": "npm run web",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run web:build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "create": false, "label": "main", "title": "{{title}}", "width": 1280, "height": 800 }],
+    "security": { "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost" }
+  },
+  "plugins": {
+    "dockista": {
+      "apps": [{ "id": "website", "title": "Website", "url": "https://tauri.app/" }]
+    }
+  },
+  "bundle": { "active": true, "targets": ["msi"], "icon": ["icons/icon.ico"] }
+}

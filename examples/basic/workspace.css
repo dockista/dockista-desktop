@@ -1,0 +1,24 @@
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 0;
+  overflow: hidden;
+}
+#bar:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px;
+}
+#bar > div {
+  display: flex;
+  gap: 6px;
+}
+#bar button {
+  padding: 4px 10px;
+}
+#layout {
+  flex: 1;
+  min-height: 0;
+}

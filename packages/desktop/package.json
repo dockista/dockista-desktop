@@ -1,0 +1,32 @@
+{
+  "name": "@dockista/desktop",
+  "version": "0.1.0",
+  "description": "Desktop apps with dockable panels, web apps in panes and windows that belong together, for Tauri",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Andreas Köhn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dockista/dockista-desktop.git",
+    "directory": "packages/desktop"
+  },
+  "homepage": "https://github.com/dockista/dockista-desktop#readme",
+  "bugs": { "url": "https://github.com/dockista/dockista-desktop/issues" },
+  "keywords": ["dockista", "tauri", "desktop", "docking", "dock-layout", "panels", "workspace", "multi-window", "webview2", "windows"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "publishConfig": { "access": "public" },
+  "scripts": { "build": "tsc", "prepare": "tsc" },
+  "dependencies": { "@dockista/popout": "^0.1.0" },
+  "peerDependencies": { "@dockista/core": "^0.1.0", "@dockista/dom": "^0.1.0", "@tauri-apps/api": "^2.0.0" },
+  "devDependencies": {
+    "@dockista/core": "^0.1.0",
+    "@dockista/dom": "^0.1.0",
+    "@tauri-apps/api": "^2.13.0",
+    "typescript": "^5.9.3"
+  }
+}

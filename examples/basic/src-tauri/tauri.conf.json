@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "dockista basic example",
+  "mainBinaryName": "example-basic",
+  "version": "0.1.0",
+  "identifier": "io.github.dockista.example.basic",
+  "build": {
+    "beforeDevCommand": "pnpm vite",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm vite build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "create": false, "label": "main", "title": "dockista desktop", "width": 360, "height": 520 }],
+    "security": { "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost" }
+  },
+  "plugins": {
+    "dockista": {
+      "apps": [
+        { "id": "blotter", "title": "Blotter", "url": "http://localhost:4801/?role=blotter" },
+        { "id": "chart", "title": "Chart", "url": "http://localhost:4802/?role=chart" }
+      ],
+      "workspacePage": "workspace.html",
+      "workspaceTitle": "Workspace"
+    }
+  },
+  "bundle": { "active": true, "targets": ["msi"], "icon": ["icons/icon.ico"] }
+}

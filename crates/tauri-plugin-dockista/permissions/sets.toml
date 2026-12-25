@@ -1,0 +1,20 @@
+[default]
+description = "Everything, for the windows of your own app. Never give this to a remote page."
+permissions = [
+  "allow-publish",
+  "allow-subscribe",
+  "allow-apps",
+  "allow-open-app",
+  "allow-open-workspace",
+  "allow-workspace-attach",
+  "allow-workspace-sync",
+  "allow-workspace-undock",
+  "allow-workspace-focus",
+  "allow-workspace-under-cursor",
+  "allow-workspace-tear-off",
+]
+
+[[set]]
+identifier = "bus"
+description = "Send and receive messages. The plugin gives this to each hosted app by itself."
+permissions = ["allow-publish", "allow-subscribe"]

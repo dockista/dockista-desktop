@@ -1,0 +1,6 @@
+[
+  { "id": "blotter", "title": "Blotter", "url": "http://localhost:4801/?role=blotter&selftest" },
+  { "id": "chart", "title": "Chart", "url": "http://localhost:4802/?role=chart&selftest", "permissions": ["notifications"], "popups": false },
+  { "id": "rogue", "title": "Rogue", "url": "http://localhost:4801/?role=rogue&selftest" },
+  { "id": "frames", "title": "Frames", "url": "http://localhost:4802/?role=frames&selftest" }
+]

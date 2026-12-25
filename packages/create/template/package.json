@@ -1,0 +1,24 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "tauri dev",
+    "build": "tauri build",
+    "web": "vite",
+    "web:build": "tsc && vite build"
+  },
+  "dependencies": {
+    "@dockista/core": "^0.1.0",
+    "@dockista/desktop": "^0.1.0",
+    "@dockista/dom": "^0.1.0",
+    "@dockista/theme": "^0.1.0",
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0"
+  }
+}

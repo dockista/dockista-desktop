@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-workspace-under-cursor"
+description = "Enables the workspace_under_cursor command without any pre-configured scope."
+commands.allow = ["workspace_under_cursor"]
+
+[[permission]]
+identifier = "deny-workspace-under-cursor"
+description = "Denies the workspace_under_cursor command without any pre-configured scope."
+commands.deny = ["workspace_under_cursor"]

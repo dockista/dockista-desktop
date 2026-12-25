@@ -1,0 +1,58 @@
+# Runs on every pull request and on every push to main.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}\target
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm (version from package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+
+      - name: Install dependencies and build the packages
+        run: pnpm install --frozen-lockfile
+
+      # The pages of the examples have to exist before their Rust side can be compiled.
+      - name: Build the pages of the examples
+        run: pnpm --filter "example-*" exec vite build
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Create an app from the template and compile it
+        run: node packages/create/test.mjs --rust
+
+      # The two trials need a real mouse and are run by hand, see CONTRIBUTING.md.
+      - name: Self-test of the isolation
+        run: pnpm selftest

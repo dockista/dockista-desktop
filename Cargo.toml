@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "examples/*/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+tauri = "2.13"
+tauri-build = "2"
+tauri-plugin = "2"
+tauri-plugin-dockista = { path = "crates/tauri-plugin-dockista" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The versions Tauri uses, so that both speak of the same types.
+windows = "0.62"
+webview2-com = "0.39"

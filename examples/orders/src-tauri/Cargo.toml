@@ -1,0 +1,16 @@
+[package]
+name = "example-orders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tauri.workspace = true
+tauri-plugin-dockista.workspace = true
+serde_json.workspace = true # used by generate_context! for the configuration of plugins
+

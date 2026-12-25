@@ -1,0 +1,17 @@
+{
+  "name": "dockista-desktop",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.32.1",
+  "scripts": {
+    "apps": "node examples/serve.mjs",
+    "basic": "pnpm --filter example-basic tauri dev",
+    "orders": "pnpm --filter example-orders tauri dev",
+    "build:packages": "pnpm --filter @dockista/desktop build",
+    "typecheck": "pnpm --filter @dockista/desktop build && node packages/create/test.mjs",
+    "selftest": "pnpm --filter example-basic tauri build --debug --no-bundle && node examples/serve.mjs --selftest",
+    "trial:dock": "pnpm --filter example-basic exec vite build && cargo run -p example-basic --features tauri/custom-protocol --example dock",
+    "trial:windows": "pnpm --filter example-basic exec vite build && cargo run -p example-basic --features tauri/custom-protocol --example drag"
+  }
+}

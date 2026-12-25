@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Acme Orders",
+  "mainBinaryName": "example-orders",
+  "version": "0.1.0",
+  "identifier": "io.github.dockista.example.orders",
+  "build": {
+    "beforeDevCommand": "pnpm vite",
+    "devUrl": "http://localhost:1421",
+    "beforeBuildCommand": "pnpm vite build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "create": false, "label": "main", "title": "Acme Orders", "width": 1200, "height": 760 }],
+    "security": { "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost" }
+  },
+  "plugins": {
+    "dockista": {
+      "apps": [{ "id": "tracking", "title": "Tracking", "url": "http://localhost:4802/?role=tracking" }]
+    }
+  },
+  "bundle": { "active": true, "targets": ["msi"], "icon": ["icons/icon.ico"] }
+}
