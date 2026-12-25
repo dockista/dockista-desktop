@@ -28,7 +28,7 @@ type Message =
 
 const label = () => (window as any).__TAURI_INTERNALS__.metadata.currentWindow.label as string
 
-function stacksOf(engine: LayoutEngine): StackNode[] {
+export function stacksOf(engine: LayoutEngine): StackNode[] {
   const { root, floating, edges } = engine.getState()
   const visit = (node: LayoutNode | null): StackNode[] =>
     !node || node.type === 'panel' ? [] : node.type === 'stack' ? [node] : node.children.flatMap(visit)

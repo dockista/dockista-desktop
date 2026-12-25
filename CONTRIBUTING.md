@@ -34,10 +34,11 @@ pnpm orders   # in a second terminal, or: pnpm basic
 | `pnpm typecheck` | Types of the packages and of the template |
 | `pnpm selftest` | Fifteen checks of the isolation, with web apps that try to break out. Opens windows for about half a minute |
 | `pnpm trial:dock` | 200 steps of switching, splitting, moving, undocking and docking. After each one every web app has to lie in its pane and get the keyboard |
-| `pnpm trial:windows` | Drags tabs between windows with the real mouse |
+| `pnpm trial:windows` | Drags tabs between windows with the real mouse, and opens saved windows again |
 
 The trials need `pnpm apps` in another terminal and the screen for themselves. Do not touch mouse and keyboard
-while they run, about a minute each.
+while they run, about a minute each. With a second screen connected, both use it. Do that before a release, best with
+another scaling.
 
 ## Before you open a pull request
 

@@ -12,6 +12,7 @@ permissions = [
   "allow-workspace-focus",
   "allow-workspace-under-cursor",
   "allow-workspace-tear-off",
+  "allow-workspace-place",
 ]
 
 [[set]]

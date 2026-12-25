@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use windows::Win32::Foundation::HWND;
 
 use crate::dock::{self, Clip, Rect, Undocked};
@@ -484,6 +484,56 @@ pub(crate) async fn workspace_tear_off<R: Runtime>(window: WebviewWindow<R>, who
         }
         *window.state::<Core>().at_cursor.lock().unwrap() = Some(cursor);
         Ok(())
+    })
+    .await
+}
+
+/// Where a window is, in physical pixels: its corner with the title bar, and the size of its page.
+/// What a page knows about its place cannot be used for this. Its unit changes from screen to
+/// screen, and WebView2 passes on a place left of the main screen as a huge number.
+#[derive(Serialize)]
+pub(crate) struct Place {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+impl Place {
+    /// From the parameter `dk-place=x,y,width,height` of an address.
+    pub(crate) fn from_url(url: &Url) -> Option<Self> {
+        let (_, text) = url.query_pairs().find(|(name, _)| name == "dk-place")?;
+        let numbers: Vec<i32> = text.split(',').map(|n| n.parse().ok()).collect::<Option<_>>()?;
+        let &[x, y, width, height] = &numbers[..] else { return None };
+        Some(Place { x, y, width: width.try_into().ok()?, height: height.try_into().ok()? })
+    }
+
+    /// Moves a window there. Does nothing if no screen has this place any more.
+    pub(crate) fn apply<R: Runtime>(&self, window: &WebviewWindow<R>) -> tauri::Result<()> {
+        if !is_on_screen(window, self.x, self.y)? {
+            return Ok(());
+        }
+        // On a screen with another scaling Windows changes the size, so that comes second.
+        window.set_position(PhysicalPosition::new(self.x, self.y))?;
+        window.set_size(PhysicalSize::new(self.width, self.height))
+    }
+}
+
+/// Whether the title bar of a window with this corner could be seen and grabbed.
+pub(crate) fn is_on_screen<R: Runtime>(window: &WebviewWindow<R>, x: i32, y: i32) -> tauri::Result<bool> {
+    let (x, y) = (x.saturating_add(60), y.saturating_add(15));
+    Ok(window.available_monitors()?.iter().any(|screen| {
+        let (at, size) = (screen.position(), screen.size());
+        x >= at.x && x < at.x + size.width as i32 && y >= at.y && y < at.y + size.height as i32
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn workspace_place<R: Runtime>(window: WebviewWindow<R>) -> Result<Place, String> {
+    on_window_thread(window, |window, _| {
+        let at = window.outer_position().map_err(|e| e.to_string())?;
+        let size = window.inner_size().map_err(|e| e.to_string())?;
+        Ok(Place { x: at.x, y: at.y, width: size.width, height: size.height })
     })
     .await
 }

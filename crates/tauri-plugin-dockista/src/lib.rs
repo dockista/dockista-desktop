@@ -29,7 +29,7 @@ use tauri::ipc::CapabilityBuilder;
 use tauri::plugin::TauriPlugin;
 use tauri::webview::{NewWindowResponse, PermissionKind, PermissionResponse};
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, RunEvent, Runtime, State, Url, WebviewUrl, WebviewWindow,
+    AppHandle, LogicalPosition, Manager, PhysicalPosition, RunEvent, Runtime, State, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
 
@@ -159,7 +159,8 @@ impl Builder {
                 workspaces::workspace_undock,
                 workspaces::workspace_focus,
                 workspaces::workspace_under_cursor,
-                workspaces::workspace_tear_off
+                workspaces::workspace_tear_off,
+                workspaces::workspace_place
             ])
             .setup(move |app, api| {
                 let config = api.config().clone().unwrap_or_default();
@@ -297,14 +298,20 @@ fn with_popups<'a, R: Runtime, M: Manager<R>>(
             return NewWindowResponse::Deny;
         }
         let core = app.state::<Core>();
-        let (label, at) = (core.workspace_label(), features.position());
+        let label = core.workspace_label();
+        // A place left of the main screen or above it arrives as a number that has overflowed.
+        // Tauri would panic on it, so the features are not handed on as they are.
+        let at = features.position().map(|at| LogicalPosition::new(f64::from(at.x as u32 as i32), f64::from(at.y as u32 as i32)));
         let at_cursor = core.at_cursor.lock().unwrap().take();
         // The page comes from the opener, about:blank only holds its place.
         let blank = WebviewUrl::External("about:blank".parse().expect("an address"));
-        let popup = WebviewWindowBuilder::new(&app, &label, blank)
+        let mut popup = WebviewWindowBuilder::new(&app, &label, blank)
             .title(&core.title)
-            .window_features(features)
+            .with_environment(features.opener().environment.clone())
             .on_document_title_changed(|window, title| drop(window.set_title(&title)));
+        if let Some(size) = features.size() {
+            popup = popup.inner_size(size.width, size.height);
+        }
         match with_popups(&app, &label, popup).build() {
             Ok(window) => {
                 // A page knows its own place on the screen, without the title bar. If it asks for
@@ -313,7 +320,14 @@ fn with_popups<'a, R: Runtime, M: Manager<R>>(
                     (at, window.outer_position(), window.inner_position(), window.scale_factor())
                 {
                     let at = at.to_physical::<i32>(scale);
-                    let _ = window.set_position(PhysicalPosition::new(at.x - inner.x + outer.x, at.y - inner.y + outer.y));
+                    let (x, y) = (at.x - inner.x + outer.x, at.y - inner.y + outer.y);
+                    if workspaces::is_on_screen(&window, x, y).unwrap_or(false) {
+                        let _ = window.set_position(PhysicalPosition::new(x, y));
+                    }
+                }
+                // Exact, if the page says it that way.
+                if let Some(place) = workspaces::Place::from_url(&url) {
+                    let _ = place.apply(&window);
                 }
                 if let Some(cursor) = at_cursor {
                     let _ = workspaces::to_cursor(&window, cursor);
@@ -447,6 +461,15 @@ async fn open_app_command<R: Runtime>(window: WebviewWindow<R>, id: String) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_place_is_read_from_an_address() {
+        let place = |query: &str| workspaces::Place::from_url(&format!("http://tauri.localhost/?{query}").parse().unwrap());
+        assert!(place("dk-node=a&dk-place=-1500,150,800,600").is_some());
+        for bad in ["", "dk-place=", "dk-place=1,2,3", "dk-place=1,2,-3,4", "dk-place=1,2,3,99999999999", "dk-place=a,b,c,d"] {
+            assert!(place(bad).is_none(), "{bad}");
+        }
+    }
 
     #[test]
     fn the_apps_are_checked() {

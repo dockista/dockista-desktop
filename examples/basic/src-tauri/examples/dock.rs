@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use common::{js, wait};
 use serde_json::Value;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 use tauri_plugin_dockista::dock::has_keyboard;
 use tauri_plugin_dockista::{docked, open_workspace};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
@@ -170,6 +170,66 @@ impl Trial {
     }
 }
 
+/// Takes the frame to every screen and back, several times, and docks there. With another
+/// scaling Windows gives the frame a new size, and each web app has to follow in place and scale.
+fn other_screens(t: &mut Trial, panels: &[(String, String)]) {
+    let screens = t.frame.available_monitors().unwrap();
+    let scales: Vec<_> = screens.iter().map(|m| m.scale_factor()).collect();
+    if screens.len() < 2 {
+        return println!("one screen only: moving between screens is not tested");
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let _ = unsafe { ShowWindowAsync(t.raw(), SW_RESTORE) };
+    std::thread::sleep(Duration::from_millis(300));
+    for step in 0..screens.len() * 6 {
+        let screen = &screens[step % screens.len()];
+        let name = format!("screen {} at {} %, step {step}", step % screens.len() + 1, screen.scale_factor() * 100.0);
+        let (at, size) = (screen.position(), screen.size());
+        match step / screens.len() % 3 {
+            // In one jump, as Win+Shift+Arrow does it.
+            0 => t.frame.set_position(PhysicalPosition::new(at.x + 80, at.y + 80)).unwrap(),
+            // Across the edge in small steps, as with the mouse.
+            1 => {
+                let (from, to) = (rect(t.raw()), (at.x + 60, at.y + 100));
+                for i in 1..=40 {
+                    let (x, y) = (from.left + (to.0 - from.left) * i / 40, from.top + (to.1 - from.top) * i / 40);
+                    unsafe { drop(SetWindowPos(t.raw(), None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)) };
+                    std::thread::sleep(Duration::from_millis(8));
+                }
+            }
+            // Half on this one, half on the next.
+            _ => {
+                let width = rect(t.raw()).right - rect(t.raw()).left;
+                t.frame.set_position(PhysicalPosition::new(at.x + size.width as i32 - width / 2, at.y + 200)).unwrap();
+            }
+        }
+        std::thread::sleep(Duration::from_millis(400));
+        let (panel, label) = &panels[step % panels.len()];
+        t.click_tab(panel);
+        t.check_place(&name);
+        let frame = js(&t.frame, "devicePixelRatio");
+        seen.insert(frame.to_string());
+        let app = js(&t.window(label), "[devicePixelRatio, innerWidth, innerHeight]");
+        let slot = js(&t.frame, &format!("(() => {{ const s = window.workspace.measure().find((s) => s.panel === '{panel}'); return [s.width / devicePixelRatio, s.height / devicePixelRatio] }})()"));
+        let near = |a: &Value, b: &Value| (a.as_f64().unwrap_or(-9.0) - b.as_f64().unwrap_or(9.0)).abs() <= 1.5;
+        if frame != app[0] || !near(&app[1], &slot[0]) || !near(&app[2], &slot[1]) {
+            t.fail("scale", format!("{name}: {label} has scale and size {app}, the frame {frame} with a pane of {slot}"));
+        }
+        t.check_key(&name, label);
+        if step % 4 == 3 {
+            // Undocked and docked again on this screen.
+            js(&t.frame, &format!("void window.workspace.undock('{panel}')"));
+            wait("undocking on another screen", 5, || !t.docked().contains_key(panel));
+            std::thread::sleep(Duration::from_millis(200));
+            let id = if js(&t.window(label), "location.port") == "4802" { "chart" } else { "blotter" };
+            js(&t.frame, &format!("window.workspace.add({{ id: '{panel}', panelType: 'app', title: '{id}', panelState: {{ app: '{id}', window: '{label}' }} }})"));
+            wait("docking on another screen", 6, || t.docked().get(panel) == Some(label));
+            t.check_place(&format!("{name}, docked again"));
+        }
+    }
+    println!("{} moves between screens with {scales:?}, the pages had {seen:?}", screens.len() * 6);
+}
+
 /// What the user sees: paints the tab strip green and the app below it magenta, moves the
 /// frame quickly and takes pictures of the screen meanwhile. In each picture both colors must
 /// start at the same column. Returns the differences in pixels.
@@ -185,7 +245,8 @@ fn seen_trailing(t: &Trial) -> Vec<i32> {
     }
     std::thread::sleep(Duration::from_millis(500));
     // The app that touches the left edge of the frame, and the tab strip right above it.
-    let left = t.boots.keys().map(|l| rect(t.window(l).hwnd().unwrap())).filter(|r| r.right > r.left).min_by_key(|r| (r.left, r.top)).unwrap();
+    let shown = |l: &&String| unsafe { IsWindowVisible(t.window(l).hwnd().unwrap()).as_bool() };
+    let left = t.boots.keys().filter(shown).map(|l| rect(t.window(l).hwnd().unwrap())).min_by_key(|r| (r.left, r.top)).unwrap();
     let raw = t.raw;
     let mover = std::thread::spawn(move || {
         for i in 0..240 {
@@ -207,7 +268,9 @@ fn seen_trailing(t: &Trial) -> Vec<i32> {
         while !mover.is_finished() {
             let _ = BitBlt(memory, 0, 0, width, height, Some(screen), 0, top, SRCCOPY);
             GetDIBits(memory, bitmap, 0, height as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
-            let start = |row: i32, color: u32| (0..width).find(|x| pixels[(row * width + x) as usize] & 0xffffff == color);
+            // Not exactly, because the color profile of a screen changes them.
+            let near = |is: u32, color: u32| (0..3).all(|i| (is >> (8 * i) & 0xff).abs_diff(color >> (8 * i) & 0xff) < 0x60);
+            let start = |row: i32, color: u32| (0..width).find(|x| near(pixels[(row * width + x) as usize], color));
             if let (Some(tabs), Some(app)) = (start(1, 0x00ff00), start(height - 2, 0xff00ff)) {
                 found.push(app - tabs);
             }
@@ -315,6 +378,7 @@ fn trial(app: AppHandle, steps: usize) {
         }
     }
     let seconds = started.elapsed().as_secs();
+    other_screens(&mut t, &panels);
     t.settle.sort_by(f64::total_cmp);
     trailing.sort_by(f64::total_cmp);
     t.focus.sort_by(f64::total_cmp);
@@ -325,6 +389,9 @@ fn trial(app: AppHandle, steps: usize) {
     println!("  behind a dragged frame: median {:.1} ms, worst {:.1} ms", trailing[trailing.len() / 2], trailing.last().unwrap());
     let seen = seen_trailing(&t);
     let off = seen.iter().filter(|d| d.abs() > 1).count();
+    if seen.is_empty() {
+        t.fail("pictures", "the colors of the tabs and the app were not found on the screen".into());
+    }
     println!("  on the screen: {} pictures while moving, {off} with a gap, worst {} px (1,500 px per second)", seen.len(), seen.iter().map(|d| d.abs()).max().unwrap_or(-1));
     for (kind, (count, first)) in &t.failures {
         println!("  FAIL {kind}: {count} times, first at {first}");

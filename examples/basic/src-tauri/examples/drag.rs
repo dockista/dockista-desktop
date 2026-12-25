@@ -83,6 +83,14 @@ fn trial(app: AppHandle) {
 
     let main = open_workspace(&app).unwrap();
     place(&main, 40, 60);
+    // With a second screen the other windows are there, best with another scaling.
+    let screens = main.available_monitors().unwrap();
+    let second = screens.iter().find(|m| m.position().x != 0 || m.position().y != 0);
+    let (first_place, second_place) = match second.map(|m| m.position()) {
+        Some(at) => ((at.x + 100, at.y + 100), (at.x + 900, at.y + 100)),
+        None => ((900, 200), (900, 560)),
+    };
+    println!("screens at {:?}", screens.iter().map(|m| m.scale_factor()).collect::<Vec<_>>());
     wait("the workspace", 20, || js(&main, "!!window.workspace") == Value::Bool(true));
     for (count, (id, app_id)) in [("one", "blotter"), ("two", "chart"), ("three", "blotter")].into_iter().enumerate() {
         js(&main, &format!("window.workspace.add({{ id: '{id}', panelType: 'app', title: '{id}', panelState: {{ app: '{app_id}' }} }})"));
@@ -120,8 +128,11 @@ fn trial(app: AppHandle) {
     arrived("a tab dragged out of its window gets a window of its own", &popup, "one");
     wait("it to leave the first one", 5, || !has(&main, "one"));
     let at = popup.outer_position().unwrap();
-    wait("the new window to be at the cursor", 1, || (at.x - 940).abs() < 40 && (at.y - 250).abs() < 40);
-    place(&popup, 900, 200);
+    wait("the new window to be at the cursor", 1, || {
+        let scale = popup.scale_factor().unwrap();
+        (f64::from(at.x) - 1000.0 + 60.0 * scale).abs() < 40.0 && (f64::from(at.y) - 300.0 + 50.0 * scale).abs() < 40.0
+    });
+    place(&popup, first_place.0, first_place.1);
     std::thread::sleep(Duration::from_millis(400));
 
     main.set_focus().unwrap();
@@ -145,10 +156,10 @@ fn trial(app: AppHandle) {
     drag(tab(&popup, "two"), (400, 760), || ());
     wait("a window with one tab to move as a whole", 5, || popup.outer_position().is_ok_and(|now| now != old));
     arrived("a window whose only tab is dragged moves", &popup, "two");
-    place(&popup, 900, 200);
+    place(&popup, first_place.0, first_place.1);
 
     let other = open_workspace(&app).unwrap();
-    place(&other, 900, 560);
+    place(&other, second_place.0, second_place.1);
     wait("another workspace", 20, || js(&other, "!!window.workspace") == Value::Bool(true));
     std::thread::sleep(Duration::from_millis(500));
     main.set_focus().unwrap();
@@ -175,6 +186,29 @@ fn trial(app: AppHandle) {
     arrived("Escape leaves everything as it was", &main, "one");
     let quiet = js(&other, "[!!document.querySelector('.dk-drop-indicator--visible'), document.body.classList.contains('dockista-drag-over')]");
     wait("the other window to forget the drag", 1, || quiet == serde_json::json!([false, false]));
+
+    // A saved layout with a window on the second screen, then on a screen that is gone.
+    let open_at = |x: i32, y: i32| {
+        js(&main, &format!("(() => {{ const w = window.workspace; w.open({{ ...w.serialize(), popouts: [{{ nodeId: 'one', place: {{ x: {x}, y: {y}, width: 700, height: 450 }} }}] }}) }})()"));
+        let labels: Vec<String> = [&main, &other].iter().map(|w| w.label().to_string()).collect();
+        let find = || app.webview_windows().into_iter().find(|(l, w)| l.starts_with("dockista-workspace-") && !labels.contains(l) && has(w, "one"));
+        wait("the window of the layout", 8, || find().is_some());
+        std::thread::sleep(Duration::from_millis(300));
+        find().unwrap().1
+    };
+    let restored = open_at(first_place.0, first_place.1);
+    arrived("a saved window opens again", &restored, "one");
+    let (at, size) = (restored.outer_position().unwrap(), restored.inner_size().unwrap());
+    wait("it to be exactly in its place", 1, || (at.x, at.y, size.width, size.height) == (first_place.0, first_place.1, 700, 450));
+    js(&main, "(() => { const w = window.workspace, { popouts, ...layout } = w.serialize(); w.open(layout) })()");
+    arrived("a layout without the window takes the panel back", &main, "one");
+    wait("the window to close", 5, || app.get_webview_window(restored.label()).is_none());
+    let restored = open_at(-9000, -9000);
+    let at = restored.outer_position().unwrap();
+    wait("a window of a missing screen to be on another one", 1, || {
+        screens.iter().any(|m| at.x >= m.position().x - 20 && at.x < m.position().x + m.size().width as i32 && at.y >= m.position().y - 20 && at.y < m.position().y + m.size().height as i32)
+    });
+    println!("ok   a window whose screen is gone opens on another one");
     std::process::exit(0);
 }
 

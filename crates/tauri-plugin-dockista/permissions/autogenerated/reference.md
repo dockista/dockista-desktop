@@ -15,6 +15,7 @@ Everything, for the windows of your own app. Never give this to a remote page.
 - `allow-workspace-focus`
 - `allow-workspace-under-cursor`
 - `allow-workspace-tear-off`
+- `allow-workspace-place`
 
 ## Permission Table
 
@@ -203,6 +204,32 @@ Enables the workspace_focus command without any pre-configured scope.
 <td>
 
 Denies the workspace_focus command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`dockista:allow-workspace-place`
+
+</td>
+<td>
+
+Enables the workspace_place command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`dockista:deny-workspace-place`
+
+</td>
+<td>
+
+Denies the workspace_place command without any pre-configured scope.
 
 </td>
 </tr>

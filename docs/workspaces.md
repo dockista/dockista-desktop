@@ -104,7 +104,8 @@ them close.
 ## Saving
 
 With `saveAs: 'some-name'` the layout is saved after every change, with all windows and their places, and
-opened again at the next start. It is stored in the `localStorage` of your app, in the user's profile.
+opened again at the next start. It is stored in the `localStorage` of your app, in the user's profile. Windows return to
+the same place, also on a second screen with another scaling. If that screen is gone, they open on another one.
 
 To store it elsewhere, for example on your server or under several names, do it yourself:
 

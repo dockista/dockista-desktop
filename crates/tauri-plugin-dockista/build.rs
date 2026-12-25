@@ -12,6 +12,7 @@ fn main() {
         "workspace_focus",
         "workspace_under_cursor",
         "workspace_tear_off",
+        "workspace_place",
     ])
     .build();
 }

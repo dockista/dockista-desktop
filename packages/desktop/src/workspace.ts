@@ -3,10 +3,17 @@ import type { LayoutConfig, LayoutEngine, SerializeOptions } from '@dockista/cor
 import { headerSlots } from '@dockista/dom'
 import type { DomRenderer, DomRendererOptions, PanelFactory } from '@dockista/dom'
 import { createPopout, initPopoutChild } from '@dockista/popout'
-import type { Popout, PopoutChild, PopoutOptions, SavedLayout, WindowTarget } from '@dockista/popout'
+import type { Popout, PopoutChild, PopoutOptions, PopoutWindow, WindowTarget } from '@dockista/popout'
+import { collectPlaces, reportPlace } from './places.js'
+import type { Place } from './places.js'
 import { APP, attachWebApps } from './web-apps.js'
 import type { WebApps, WebAppsOptions } from './web-apps.js'
 import { dragBetweenWindows } from './windows.js'
+
+/** A layout with what is in windows of its own, and where those are. */
+export interface SavedLayout extends LayoutConfig {
+  popouts?: (PopoutWindow & { place?: Place })[]
+}
 
 export interface WorkspaceOptions extends Pick<WebAppsOptions, 'onLooseWindows' | 'overlays'> {
   /** Your own panels, by panel type. The type `app` is taken. With a framework binding, give them
@@ -24,7 +31,7 @@ export interface WorkspaceOptions extends Pick<WebAppsOptions, 'onLooseWindows' 
   /** Options and features of dockista for tabs, splitters and labels. */
   renderer?: Omit<DomRendererOptions, 'onPopout'>
   /** Options for the windows panels are popped out to, see @dockista/popout. */
-  popout?: Omit<PopoutOptions, 'renderer' | 'collectState' | 'onChange'>
+  popout?: Omit<PopoutOptions, 'renderer' | 'collectState' | 'onChange' | 'openWindow'>
   /** Label of a button that turns a web app into a plain window of its own, without tabs. Without a
    * label there is no button. */
   undockLabel?: string
@@ -81,10 +88,16 @@ export function createWorkspace(container: HTMLElement | null, options: Workspac
 
   // --- Saving ---
 
+  let places: ReturnType<typeof collectPlaces> | undefined
+  function withPlaces(): SavedLayout {
+    const { popouts, ...layout } = main!.serialize()
+    return popouts ? { ...layout, popouts: popouts.map((window) => ({ ...window, place: places?.get(window.nodeId) })) } : layout
+  }
+
   let opening = true
   function save() {
     if (!main || opening || leaving) return
-    const layout = main.serialize()
+    const layout = withPlaces()
     onSave?.(layout)
     if (saveAs === undefined) return
     try {
@@ -110,7 +123,20 @@ export function createWorkspace(container: HTMLElement | null, options: Workspac
   const first: LayoutConfig = (child ? undefined : saved()) ?? options.layout ?? {}
   const engine = child?.engine ?? createLayoutEngine(first)
   if (!child) {
-    main = createPopout(engine, { ...options.popout, renderer, collectState, onChange: save })
+    places = collectPlaces(engine.instanceId, () => main!.list().map((w) => w.nodeId), save)
+    main = createPopout(engine, {
+      ...options.popout,
+      renderer,
+      collectState,
+      onChange: save,
+      // The plugin reads the place from the address and puts the window there.
+      openWindow(address, features, node) {
+        const url = new URL(address)
+        const place = places!.get(node)
+        if (place) url.searchParams.set('dk-place', [place.x, place.y, place.width, place.height].join())
+        return window.open(url, '_blank', features)
+      },
+    })
     for (const [type, factory] of Object.entries(panels)) main.renderer.registerPanel(type, factory)
   }
   const host = (child ?? main)!
@@ -119,6 +145,7 @@ export function createWorkspace(container: HTMLElement | null, options: Workspac
 
   function restore(layout: SavedLayout) {
     engine.flush()
+    for (const { nodeId, place } of layout.popouts ?? []) if (place) places!.set(nodeId, place)
     main!.restore(layout)
     opening = false
   }
@@ -128,16 +155,7 @@ export function createWorkspace(container: HTMLElement | null, options: Workspac
     void webApps.ready.catch(() => {}).then(() => restore(first))
     stopObserving = observeLayout(engine, { layoutChanged: save })
   }
-  // A window that moves changes no layout, so nobody tells. A popped-out one reports its place when
-  // it loses the focus, so it is made to believe that after each move.
-  let known = ''
-  const timer = setInterval(() => {
-    const places = JSON.stringify(main?.list() ?? [screenX, screenY, innerWidth, innerHeight])
-    if (places === known) return
-    known = places
-    if (main) save()
-    else window.dispatchEvent(new Event('blur'))
-  }, 1000)
+  const stopReporting = child ? reportPlace(new URLSearchParams(location.search).get('dk-popout')!, engine) : () => places!.destroy()
 
   return {
     ...webApps,
@@ -155,13 +173,13 @@ export function createWorkspace(container: HTMLElement | null, options: Workspac
       for (const { nodeId } of main.list()) if (!layout.popouts?.some((w) => w.nodeId === nodeId)) main.close(nodeId)
       save()
     },
-    serialize: () => (main ? main.serialize() : serialize(engine.getState(), { collectState })),
+    serialize: () => (main ? withPlaces() : serialize(engine.getState(), { collectState })),
     popOut: (nodeId) => void main?.open(nodeId),
     windows: () => host.windows(),
     move: (panelId, target) => host.move(panelId, target),
     destroy() {
       leaving = true
-      clearInterval(timer)
+      stopReporting()
       stopObserving()
       if (main) main.destroy()
       else host.renderer.unmount()

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-workspace-place"
+description = "Enables the workspace_place command without any pre-configured scope."
+commands.allow = ["workspace_place"]
+
+[[permission]]
+identifier = "deny-workspace-place"
+description = "Denies the workspace_place command without any pre-configured scope."
+commands.deny = ["workspace_place"]

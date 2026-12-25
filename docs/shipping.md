@@ -52,7 +52,8 @@ let window_state = tauri_plugin_window_state::Builder::new().with_filter(|label|
 ## Limits
 
 - **Windows only.** Tauri runs on macOS and Linux, but docking web apps as windows is written for Windows.
-- Docking is tested on one monitor. Two monitors with different scaling are not tested yet.
+- Tested on two screens with 150 % and 100 %, one left of the other. Other arrangements should work the same way, but
+  nobody has tried them.
 - If the browser process that all windows share ends, for example in the task manager, the app has to be started
   again. Single pages that crash come back by themselves.
 - 30 windows need about as much memory as with Electron. The gain is in the size of the program.
